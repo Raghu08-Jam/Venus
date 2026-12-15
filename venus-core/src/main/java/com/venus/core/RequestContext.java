@@ -27,6 +27,9 @@ public record RequestContext(UUID requestId,
         if (requestPath == null || requestPath.isBlank()) {
             throw new IllegalArgumentException("requestPath cannot be null or blank");
         }
+        if (!requestPath.startsWith("/")) {
+            throw new IllegalArgumentException("requestPath must start with '/'");
+        }
         if  (requestMethod == null) {
             throw new IllegalArgumentException("requestMethod cannot be null");
         }
