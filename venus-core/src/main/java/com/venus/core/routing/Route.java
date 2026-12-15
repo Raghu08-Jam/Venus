@@ -1,6 +1,6 @@
 package com.venus.core.routing;
 
-import com.venus.core.HttpMethod;
+import com.venus.core.pipeline.HttpMethod;
 
 import java.net.URI;
 
