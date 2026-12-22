@@ -9,8 +9,13 @@ import com.venus.core.ratelimit.RateLimitPolicy;
 import com.venus.core.ratelimit.RateLimitPolicyResolver;
 import com.venus.core.ratelimit.RateLimiter;
 import com.venus.core.routing.RouteMatcher;
+import io.netty.channel.ChannelOption;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.netty.http.client.HttpClient;
+import reactor.netty.resources.ConnectionProvider;
 
 import java.time.Duration;
 import java.util.List;
@@ -66,5 +71,24 @@ public class VenusGatewayConfig {
                 rateLimitPolicyResolver,
                 rateLimiter,
                 adaptiveLoadShedder);
+    }
+
+    @Bean
+    public WebClient webClient(VenusProperties properties) {
+        ConnectionProvider provider = ConnectionProvider.builder("venus-upstream")
+                .maxConnections(properties.proxy().maxConnections())
+                .pendingAcquireTimeout(properties.proxy().pendingAcquireTimeout())
+                .maxIdleTime(properties.proxy().maxIdleTime())
+                .maxLifeTime(properties.proxy().maxLifeTime())
+                .build();
+
+        HttpClient httpClient = HttpClient.create(provider)
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, Math.toIntExact(properties.proxy().connectionTimeout().toMillis()))
+                .responseTimeout(properties.proxy().responseTimeout())
+                .followRedirect(false);
+
+        return WebClient.builder()
+                .clientConnector(new ReactorClientHttpConnector(httpClient))
+                .build();
     }
 }

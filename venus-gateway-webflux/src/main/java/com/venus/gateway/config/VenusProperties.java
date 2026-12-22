@@ -7,7 +7,7 @@ import java.time.Duration;
 import java.util.List;
 
 @ConfigurationProperties(prefix = "venus")
-public record VenusProperties(AimdProperties config, List<Route> routes) {
+public record VenusProperties(AimdProperties config, List<Route> routes, ProxyProperties proxy) {
 
     public record AimdProperties (int initialLimit,
                                   int minLimit,
@@ -17,6 +17,14 @@ public record VenusProperties(AimdProperties config, List<Route> routes) {
                                   Duration retryAfter) {
     }
 
+    public record ProxyProperties(Duration connectionTimeout,
+                                  Duration responseTimeout,
+                                  int maxConnections,
+                                  Duration pendingAcquireTimeout,
+                                  Duration maxIdleTime,
+                                  Duration maxLifeTime) {
+    }
+
     public VenusProperties {
         if (config == null) {
             throw new IllegalArgumentException("AimdProperties cannot be null");
@@ -24,6 +32,8 @@ public record VenusProperties(AimdProperties config, List<Route> routes) {
         if (routes == null || routes.isEmpty()) {
             throw new IllegalArgumentException("Routes cannot be null or empty");
         }
+        if (proxy == null) {
+            throw new IllegalArgumentException("ProxyProperties cannot be null");
+        }
     }
-
 }

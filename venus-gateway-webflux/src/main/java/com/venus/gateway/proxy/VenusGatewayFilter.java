@@ -1,11 +1,9 @@
 package com.venus.gateway.proxy;
 
-import com.venus.core.loadshedding.RequestOutcome;
 import com.venus.core.pipeline.GatewayDecision;
 import com.venus.core.pipeline.GatewayPipeline;
 import com.venus.core.pipeline.HttpMethod;
 import com.venus.core.pipeline.RequestContext;
-import org.jspecify.annotations.NullMarked;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -21,7 +19,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 
 @Component
@@ -29,16 +26,21 @@ public class VenusGatewayFilter implements WebFilter {
 
     private final GatewayPipeline gatewayPipeline;
     private final JsonMapper jsonMapper;
+    private final UpstreamProxy upstreamProxy;
 
-    public VenusGatewayFilter(GatewayPipeline gatewayPipeline, JsonMapper jsonMapper) {
+    public VenusGatewayFilter(GatewayPipeline gatewayPipeline, JsonMapper jsonMapper, UpstreamProxy upstreamProxy) {
         if (gatewayPipeline == null) {
             throw new IllegalArgumentException("GatewayPipeline cannot be null");
         }
         if (jsonMapper == null) {
             throw new IllegalArgumentException("JsonMapper cannot be null");
         }
+        if  (upstreamProxy == null) {
+            throw new IllegalArgumentException("UpstreamProxy cannot be null");
+        }
         this.gatewayPipeline = gatewayPipeline;
         this.jsonMapper = jsonMapper;
+        this.upstreamProxy = upstreamProxy;
     }
 
     private String extractClientIP(ServerHttpRequest request) {
@@ -122,16 +124,7 @@ public class VenusGatewayFilter implements WebFilter {
                 return writeJsonResponse(exchange, rejected.reason().statusCode(), errorBody, rejected.retryAfter());
             }
             case GatewayDecision.AllowDecision allowed : {
-                allowed.permit().release(Duration.ZERO, RequestOutcome.SUCCESS);
-                return writeJsonResponse(
-                        exchange,
-                        200,
-                        Map.of(
-                                "status", "success",
-                                "routeId", allowed.route().routeId(),
-                                "priority", allowed.route().priorityTier().name()
-                                ),
-                        null);
+                return upstreamProxy.forward(exchange, allowed.route(), allowed.permit(), request.requestId());
             }
         }
     }
