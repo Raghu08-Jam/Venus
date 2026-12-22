@@ -1,0 +1,54 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: venus-gateway-webflux
+
+venus:
+  config :
+    initial-limit: 4
+    min-limit: 2
+    max-limit: 15
+    backoff-factor: 0.5
+    latency-threshold: 100ms
+    retry-after: 15s
+
+  routes:
+    - route-id : "check out"
+      path-pattern : "/checkout"
+      method : "POST"
+      upstream-uri : "http://localhost:8081"
+      priority-tier : "CRITICAL"
+
+    - route-id : "login"
+      path-pattern : "/login"
+      method : "POST"
+      upstream-uri : "http://localhost:8081"
+      priority-tier : "HIGH"
+
+    - route-id : "fetch resource"
+      path-pattern : "/resource"
+      method : "GET"
+      upstream-uri : "http://localhost:8081"
+      priority-tier : "STANDARD"
+
+    - route-id : "create resource"
+      path-pattern : "/resource"
+      method : "POST"
+      upstream-uri : "http://localhost:8081"
+      priority-tier : "HIGH"
+
+    - route-id : "fetch recommendations"
+      path-pattern : "/recommendations"
+      method : "GET"
+      upstream-uri : "http://localhost:8081"
+      priority-tier : "LOW"
+
+  proxy:
+    connection-timeout: 500ms
+    response-timeout: 2s
+    max-connections: 500
+    pending-acquire-timeout: 1s
+    max-idle-time: 30s
+    max-life-time: 5m
