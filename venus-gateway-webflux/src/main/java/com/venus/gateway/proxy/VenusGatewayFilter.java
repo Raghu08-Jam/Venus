@@ -113,19 +113,22 @@ public class VenusGatewayFilter implements WebFilter {
                 exchange.getRequest().getHeaders().toSingleValueMap(),
                 authToken == null || authToken.isBlank() ? null : authToken.trim()
         );
-        switch(gatewayPipeline.processRequest(request)) {
-            case GatewayDecision.RejectDecision rejected : {
-                GatewayErrorResponse errorBody = new GatewayErrorResponse(
-                        rejected.reason().statusCode(),
-                        rejected.message(),
-                        rejected.reason().name(),
-                        request.requestId().toString()
-                );
-                return writeJsonResponse(exchange, rejected.reason().statusCode(), errorBody, rejected.retryAfter());
-            }
-            case GatewayDecision.AllowDecision allowed : {
-                return upstreamProxy.forward(exchange, allowed.route(), allowed.permit(), request.requestId());
-            }
-        }
+        return Mono.fromCompletionStage(() -> gatewayPipeline.processRequest(request))
+                .flatMap(decision -> {
+                    switch(decision) {
+                        case GatewayDecision.RejectDecision rejected : {
+                            GatewayErrorResponse errorBody = new GatewayErrorResponse(
+                                    rejected.reason().statusCode(),
+                                    rejected.message(),
+                                    rejected.reason().name(),
+                                    request.requestId().toString()
+                            );
+                            return writeJsonResponse(exchange, rejected.reason().statusCode(), errorBody, rejected.retryAfter());
+                        }
+                        case GatewayDecision.AllowDecision allowed : {
+                            return upstreamProxy.forward(exchange, allowed.route(), allowed.permit(), request.requestId());
+                        }
+                    }
+                });
     }
 }

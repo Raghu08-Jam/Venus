@@ -58,6 +58,7 @@ public class AdaptiveLoadShedder {
             }
         }
     }
+
     private void onRelease (Duration upstreamLatency, RequestOutcome outcome) {
         inFlight.decrementAndGet();
         boolean healthy = outcome == RequestOutcome.SUCCESS && upstreamLatency.compareTo(config.latencyThreshold()) <= 0;
@@ -67,12 +68,12 @@ public class AdaptiveLoadShedder {
             limit.updateAndGet(current -> Math.max(config.minLimit(), (int)Math.floor(current * config.backoffFactor())));
         }
     }
+
     public int currentLimit() {
         return limit.get();
     }
+
     public int inFlight() {
         return inFlight.get();
     }
 }
-
-

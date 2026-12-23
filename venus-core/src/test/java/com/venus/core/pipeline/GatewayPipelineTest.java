@@ -21,6 +21,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -28,8 +30,8 @@ import static org.junit.jupiter.api.Assertions.*;
 public class GatewayPipelineTest {
     private class TestingRateLimiterAllow implements RateLimiter {
         @Override
-        public RateLimitResult evaluate(ClientFingerprint clientFingerprint, RateLimitPolicy policy, Instant now) {
-            return new RateLimitResult.Allowed(now.plus(policy.window()), policy.maxRequests(), policy.maxRequests() - 1);
+        public CompletionStage<RateLimitResult> evaluate(ClientFingerprint clientFingerprint, RateLimitPolicy policy, Instant now) {
+            return CompletableFuture.completedFuture(new RateLimitResult.Allowed(now.plus(policy.window()), policy.maxRequests(), policy.maxRequests() - 1));
         }
     }
 
@@ -129,7 +131,7 @@ public class GatewayPipelineTest {
                 "auth-token"
         );
 
-        GatewayDecision rejectedDecision = pipeline.processRequest(requestReject);
+        GatewayDecision rejectedDecision = pipeline.processRequest(requestReject).toCompletableFuture().join();
         assertEquals(GatewayDecision.RejectDecision.class, rejectedDecision.getClass());
         assertEquals(RejectReason.ROUTE_NOT_FOUND, ((GatewayDecision.RejectDecision) rejectedDecision).reason());
         assertEquals("No matching route found", ((GatewayDecision.RejectDecision) rejectedDecision).message());
@@ -155,7 +157,7 @@ public class GatewayPipelineTest {
                 Map.of("User-Agent", "Chrome"),
                 "auth-token"
         );
-        GatewayDecision decision = pipeline.processRequest(request);
+        GatewayDecision decision = pipeline.processRequest(request).toCompletableFuture().join();
         assertEquals(GatewayDecision.AllowDecision.class, decision.getClass());
     }
     @Test
@@ -178,7 +180,7 @@ public class GatewayPipelineTest {
                 "auth-token"
         );
 
-        GatewayDecision decision = pipeline.processRequest(request);
+        GatewayDecision decision = pipeline.processRequest(request).toCompletableFuture().join();
 
         var allowed = assertInstanceOf(GatewayDecision.AllowDecision.class, decision);
         assertEquals("fetch-resource", allowed.route().routeId());
@@ -195,7 +197,7 @@ public class GatewayPipelineTest {
         AdaptiveLoadShedder shedder = new AdaptiveLoadShedder(config);
 
         RateLimiter alwaysReject = (fp, policy, now) ->
-                new RateLimitResult.Rejected(policy.maxRequests(), now.plus(policy.window()), Duration.ofSeconds(15));
+                CompletableFuture.completedFuture(new RateLimitResult.Rejected(policy.maxRequests(), now.plus(policy.window()), Duration.ofSeconds(15)));
 
         GatewayPipeline pipeline = new GatewayPipeline(
                 new RouteMatcher(routes),
@@ -214,7 +216,7 @@ public class GatewayPipelineTest {
                 "auth-token"
         );
 
-        GatewayDecision decision = pipeline.processRequest(request);
+        GatewayDecision decision = pipeline.processRequest(request).toCompletableFuture().join();
 
         var rejected = assertInstanceOf(GatewayDecision.RejectDecision.class, decision);
         assertEquals(RejectReason.RATE_LIMIT_EXCEEDED, rejected.reason());
@@ -256,9 +258,9 @@ public class GatewayPipelineTest {
                 "auth-token"
         );
 
-        assertInstanceOf(GatewayDecision.AllowDecision.class, pipeline.processRequest(paymentRequest));
+        assertInstanceOf(GatewayDecision.AllowDecision.class, pipeline.processRequest(paymentRequest).toCompletableFuture().join());
 
-        GatewayDecision secondDecision = pipeline.processRequest(paymentRequest);
+        GatewayDecision secondDecision = pipeline.processRequest(paymentRequest).toCompletableFuture().join();
         var shed = assertInstanceOf(GatewayDecision.RejectDecision.class, secondDecision);
         assertEquals(RejectReason.LOAD_SHED, shed.reason());
         assertEquals(Duration.ofSeconds(30), shed.retryAfter());
