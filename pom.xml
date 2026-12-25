@@ -13,6 +13,7 @@
         <module>venus-core</module>
         <module>venus-mock-upstream</module>
         <module>venus-gateway-webflux</module>
+        <module>venus-infra</module>
     </modules>
 
     <properties>
